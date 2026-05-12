@@ -1,0 +1,7 @@
+fastapi==0.123.10
+starlette==0.49.1
+uvicorn==0.30.0
+pydantic==2.9.0
+sqlalchemy==2.0.35
+aiosqlite==0.20.0
+greenlet

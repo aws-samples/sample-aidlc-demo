@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Travel Destinations — Explore the World</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f4f8;color:#1e293b}
+.header{background:linear-gradient(135deg,#0f766e,#1e40af);color:#fff;padding:24px 32px;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:24px;font-weight:700}
+.header .sub{font-size:12px;opacity:.8;margin-top:2px}
+.header .stats{display:flex;gap:24px;font-size:13px;opacity:0.9}
+.header .stat-val{font-size:22px;font-weight:700}
+.container{max-width:1400px;margin:0 auto;padding:24px}
+.filters{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.filters button{padding:7px 18px;border:1px solid #cbd5e1;border-radius:24px;background:#fff;cursor:pointer;font-size:12px;font-weight:500;transition:all .2s}
+.filters button.active{background:#0f766e;color:#fff;border-color:#0f766e}
+.filters button:hover{border-color:#0f766e}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06);transition:all .25s;cursor:pointer;position:relative}
+.card:hover{box-shadow:0 12px 32px rgba(0,0,0,.14);transform:translateY(-4px)}
+.card img{width:100%;height:220px;object-fit:cover;background:#e2e8f0}
+.card-body{padding:16px}
+.card-region{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#0f766e;font-weight:700;margin-bottom:4px}
+.card-name{font-size:15px;font-weight:700;margin-bottom:6px;line-height:1.3}
+.card-desc{font-size:12px;color:#64748b;margin-bottom:10px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-footer{display:flex;align-items:center;justify-content:space-between}
+.price{font-size:20px;font-weight:800;color:#0f766e}
+.price span{font-size:11px;font-weight:400;color:#94a3b8}
+.avail{font-size:11px;padding:4px 10px;border-radius:6px;font-weight:600}
+.avail.yes{background:#dcfce7;color:#16a34a}
+.avail.low{background:#fef9c3;color:#ca8a04}
+.avail.no{background:#fee2e2;color:#dc2626}
+.search{padding:10px 18px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;width:320px;background:#fff}
+.search:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.1)}
+</style>
+</head>
+<body>
+<div class="header">
+  <div><h1>✈️ Travel Destinations</h1><p class="sub">AI-DLC Demo — Target Codebase · Explore & Book Amazing Trips</p></div>
+  <div class="stats" id="stats"></div>
+</div>
+<div class="container">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+    <input class="search" id="search" placeholder="Search destinations..." oninput="filterProducts()">
+    <span id="count" style="font-size:13px;color:#64748b"></span>
+  </div>
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+// DATA_INJECT_POINT — FastAPI will replace this line with embedded JSON
+var DESTINATIONS = "%%DESTINATIONS_JSON%%";
+var allProducts, activeCategory=null;
+
+// --- Helpers: safe DOM construction to prevent XSS ---
+function el(tag, className, text){
+  var e = document.createElement(tag);
+  if(className) e.className = className;
+  if(text !== undefined && text !== null) e.textContent = String(text);
+  return e;
+}
+function safeImageUrl(u){
+  // Only allow http(s) URLs; block javascript:, data:, vbscript:, etc.
+  if(typeof u !== 'string') return '';
+  try {
+    var parsed = new URL(u, window.location.origin);
+    if(parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+  } catch(_) {}
+  return '';
+}
+function clear(node){ while(node.firstChild) node.removeChild(node.firstChild); }
+
+function init(){
+  // If server injected data, use it; otherwise fetch from static JSON
+  if(typeof DESTINATIONS==='string' && DESTINATIONS.indexOf('%%')===0){
+    // Not injected — fetch from static file
+    fetch('/static/destinations.json').then(function(r){return r.json()}).then(function(d){allProducts=d;render()});
+  } else {
+    allProducts=DESTINATIONS;
+    render();
+  }
+}
+function render(){
+  var prods=allProducts;
+  var spots=0;
+  for(var i=0;i<prods.length;i++) spots+=prods[i].stock;
+
+  var stats=document.getElementById('stats');
+  clear(stats);
+  var statDefs=[
+    {v: prods.length, label:'Destinations'},
+    {v: 8,            label:'Regions'},
+    {v: spots,        label:'Spots'},
+    {v: '$799–$8,999',label:'Range'}
+  ];
+  for(var i=0;i<statDefs.length;i++){
+    var wrap=el('div');
+    wrap.appendChild(el('div','stat-val',statDefs[i].v));
+    wrap.appendChild(document.createTextNode(statDefs[i].label));
+    stats.appendChild(wrap);
+  }
+
+  var cats={};
+  for(var i=0;i<prods.length;i++) cats[prods[i].category]=1;
+  var catList=Object.keys(cats).sort();
+
+  var filters=document.getElementById('filters');
+  clear(filters);
+  var allBtn=el('button','active','All Regions');
+  allBtn.addEventListener('click', function(){ setCategory(null, allBtn); });
+  filters.appendChild(allBtn);
+  for(var i=0;i<catList.length;i++){
+    (function(cat){
+      var b=el('button', null, cat);
+      b.addEventListener('click', function(){ setCategory(cat, b); });
+      filters.appendChild(b);
+    })(catList[i]);
+  }
+
+  renderProducts(prods);
+}
+function setCategory(cat,btn){activeCategory=cat;var btns=document.querySelectorAll('.filters button');for(var i=0;i<btns.length;i++)btns[i].classList.remove('active');btn.classList.add('active');filterProducts();}
+function filterProducts(){
+  var q=document.getElementById('search').value.toLowerCase();
+  var f=[];
+  for(var i=0;i<allProducts.length;i++){
+    var p=allProducts[i];
+    if(activeCategory && p.category!==activeCategory) continue;
+    if(q && p.name.toLowerCase().indexOf(q)===-1 && p.description.toLowerCase().indexOf(q)===-1) continue;
+    f.push(p);
+  }
+  renderProducts(f);
+}
+function renderProducts(prods){
+  document.getElementById('count').textContent=prods.length+' destinations';
+  var grid=document.getElementById('grid');
+  clear(grid);
+  for(var i=0;i<prods.length;i++){
+    var p=prods[i];
+    var cls=p.stock>10?'yes':p.stock>0?'low':'no';
+    var txt=p.stock>10?p.stock+' spots available':p.stock>0?'Only '+p.stock+' spots left':'Sold out';
+
+    var card=el('div','card');
+
+    var img=document.createElement('img');
+    img.src=safeImageUrl(p.image_url);
+    img.alt=String(p.name==null?'':p.name);
+    img.loading='lazy';
+    card.appendChild(img);
+
+    var body=el('div','card-body');
+    body.appendChild(el('div','card-region',p.category));
+    body.appendChild(el('div','card-name',p.name));
+    body.appendChild(el('div','card-desc',p.description));
+
+    var footer=el('div','card-footer');
+    var price=el('div','price','$'+Number(p.price||0).toLocaleString());
+    price.appendChild(el('span',null,'/person'));
+    footer.appendChild(price);
+    footer.appendChild(el('span','avail '+cls,txt));
+
+    body.appendChild(footer);
+    card.appendChild(body);
+    grid.appendChild(card);
+  }
+}
+init();
+</script>
+</body>
+</html>

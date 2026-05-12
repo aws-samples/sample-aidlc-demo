@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+.src-backup/
+orders.db
+*.db
+.bedrock_agentcore.yaml
+.bedrock_agentcore/
+.pytest_cache/
+.env
+dependencies.zip
+dependencies.hash
+
+# Dependency scan outputs (regenerate with scripts/run-security-scans.sh)
+.pcsr-scans/*
+!.pcsr-scans/README.md

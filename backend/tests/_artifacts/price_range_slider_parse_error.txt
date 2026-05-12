@@ -1,0 +1,6 @@
+JSONDecodeError at pos 80 (line 5, col 18): Unterminated string starting at
+Response length: 11413
+--- 120 chars before failure ---
+'{\n  "files": [\n    {\n      "path": "src/templates/index.html",\n      "content": '
+--- 120 chars at/after failure ---
+'"<!DOCTYPE html>\\n<html lang=\\"en\\">\\n<head>\\n<meta charset=\\"UTF-8\\"><meta name=\\"viewport\\" content=\\"width=device-wid'
